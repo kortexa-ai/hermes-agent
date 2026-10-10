@@ -24,7 +24,7 @@ from speech.synthesis.streaming import SentenceChunker
 
 @pytest.mark.parametrize("value", [None, 1, 6, 20, 0, -1, True, "1", 1.5, float("inf")])
 def test_profile_first_sentence_threshold_preserves_later_batching(value, tmp_path, monkeypatch):
-    import yaml
+    import hermes_yaml as yaml
     from tools.tts_tool import _load_tts_config
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
@@ -38,7 +38,7 @@ def test_profile_first_sentence_threshold_preserves_later_batching(value, tmp_pa
             calls.append(text)
             yield from super().stream(text)
 
-    monkeypatch.setattr("tools.tts_streaming.resolve_streaming_provider", lambda cfg: TrackingStreamer())
+    monkeypatch.setattr("speech.synthesis.streaming.resolve_streaming_provider", lambda cfg: TrackingStreamer())
 
     async def run(loop):
         adapter = FakeVoiceAdapter()
@@ -185,7 +185,7 @@ def _make_consumer(adapter, chat_id, loop, streamer):
 ])
 def test_completion_budget_uses_valid_profile_configuration(value, expected, monkeypatch):
     async def run(loop):
-        monkeypatch.setattr("tools.tts_streaming.resolve_streaming_provider", lambda config: FakeStreamer())
+        monkeypatch.setattr("speech.synthesis.streaming.resolve_streaming_provider", lambda config: FakeStreamer())
         consumer = StreamingTTSConsumer(
             FakeVoiceAdapter(), "chat", {"streaming": {"completion_timeout": value}}, loop,
         )
@@ -196,7 +196,7 @@ def test_completion_budget_uses_valid_profile_configuration(value, expected, mon
 def test_completion_budget_flows_from_the_profile_loader(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("tts:\n  streaming:\n    completion_timeout: 45\n")
-    monkeypatch.setattr("tools.tts_streaming.resolve_streaming_provider", lambda config: FakeStreamer())
+    monkeypatch.setattr("speech.synthesis.streaming.resolve_streaming_provider", lambda config: FakeStreamer())
 
     async def run(loop):
         from tools.tts_tool import _load_tts_config

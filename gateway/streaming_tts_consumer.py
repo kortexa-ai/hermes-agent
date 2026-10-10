@@ -262,7 +262,7 @@ class StreamingTTSConsumer:
                     self._completion_timeout if timeout is None else timeout
                 ))
             except asyncio.CancelledError:
-                if asyncio.current_task().cancelling():
+                if (task := asyncio.current_task()) is not None and task.cancelling():
                     self.abort("streaming TTS waiter cancelled")
                     raise
                 # An aborted sink may cancel its blocked write task.
