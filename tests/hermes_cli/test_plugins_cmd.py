@@ -696,6 +696,31 @@ class TestSubdirInstallE2E:
         assert not (target / "README.md").exists()
         assert not (target / "tests").exists()
 
+    def test_pinned_subdir_install_reports_its_revision(self, tmp_path, monkeypatch):
+        """#126910: a pinned subtree has no local .git and needs no update probe."""
+        if shutil.which("git") is None:
+            pytest.skip("git not available")
+
+        import subprocess
+
+        from hermes_cli import plugins_cmd as pc
+        from hermes_cli.plugins_updates import run_checks
+
+        repo_root = tmp_path / "monorepo"
+        self._make_repo_with_subdir_plugin(repo_root)
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo_root, text=True).strip()
+        home = tmp_path / "home"
+        monkeypatch.setenv("HERMES_HOME", str(home))
+        target, _, _ = pc._install_plugin_core(f"file://{repo_root}#my-plugin", force=False, ref=revision)
+        assert not (target / ".git").exists()
+
+        def unexpected_probe(_url):
+            pytest.fail("checking an exact pin must not contact a remote")
+
+        result, = run_checks(target.parent, fetch=unexpected_probe, ls_remote=unexpected_probe, include_pip=False)
+        assert (result.klass, result.current, result.update_available) == ("git", revision, False)
+        assert result.reason == f"pinned @ {revision[:12]}"
+
     def test_missing_subdir_raises(self, tmp_path, monkeypatch):
         if shutil.which("git") is None:
             pytest.skip("git not available")
