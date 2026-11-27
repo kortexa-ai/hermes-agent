@@ -1,4 +1,4 @@
-"""Plugin provenance: the 2x2 reconciliation of install metadata.
+"""Plugin provenance from install metadata and the checkout on disk.
 
 Row-presence says "hermes installed this" (the .install-metadata.json
 sidecar); ``.git``-presence cross-checks it. The reconciliation IS the
@@ -8,7 +8,7 @@ from a manual copy (settled 2026-09-03, plugin-auto-update plan):
   row+git   = git install      — updatable via the recorded source
   neither   = manual drop      — not auto-updatable, listed as such
   git only  = self-cloned      — adoptable; origin URL carried ready
-  row only  = provenance drift — flagged with a reinstall remedy
+  row only  = pinned subdirectory install, otherwise provenance drift
 
 Pure functions over (plugins_dir, sidecar rows) — no globals, no
 network, fully testable. The sidecar remains the single authority for
@@ -104,8 +104,20 @@ def _git_origin_url(plugin_dir: Path) -> Optional[str]:
     return None
 
 
+def _is_pinned_subdirectory_install(row: dict) -> bool:
+    """The installer publishes the pinned subtree without its temporary clone's .git."""
+    source, revision = row.get("source"), row.get("revision")
+    if row.get("pinned") is not True or not isinstance(source, str) or not isinstance(revision, str):
+        return False
+
+    from hermes_cli.plugins_cmd_git import _EXACT_COMMIT_RE
+
+    repository, _, subdir = source.partition("#")
+    return bool(repository and subdir.strip("/") and _EXACT_COMMIT_RE.fullmatch(revision))
+
+
 def plugins_provenance(plugins_dir: Path) -> list[Provenance]:
-    """Classify every plugin dir under plugins_dir per the 2x2."""
+    """Classify each installed plugin using its install record and checkout."""
     rows = read_sidecar_rows(plugins_dir)
     out: list[Provenance] = []
     if not plugins_dir.is_dir():
@@ -121,11 +133,9 @@ def plugins_provenance(plugins_dir: Path) -> list[Provenance]:
         row = rows.get(plugin_dir.name)
         row = row if isinstance(row, dict) else None
 
-        if row and has_git:
-            klass = ProvenanceClass.GIT
-        elif row and not has_git:
-            klass = ProvenanceClass.DRIFT
-        elif has_git and not row:
+        if row:
+            klass = ProvenanceClass.GIT if has_git or _is_pinned_subdirectory_install(row) else ProvenanceClass.DRIFT
+        elif has_git:
             klass = ProvenanceClass.SELF_CLONED
         else:
             klass = ProvenanceClass.MANUAL

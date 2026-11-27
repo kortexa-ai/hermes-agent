@@ -50,6 +50,12 @@ def test_mixed_provenance_diagnostic_is_read_only(tmp_path, monkeypatch, capsys)
     url = 'https://example.com/x'
     cases = [
         ('drifty', {'source': 'git', 'update_url': url}, False, None, 'warn', 'reinstall'),
+        ('pinned-subdir', {'source': url + '#plugin', 'pinned': True, 'revision': 'a' * 40},
+         False, None, 'ok', 'good standing'),
+        ('pinned-root', {'source': url, 'pinned': True, 'revision': 'a' * 40},
+         False, None, 'warn', 'reinstall'),
+        ('invalid-pin', {'source': url + '#plugin', 'pinned': True, 'revision': 'unknown'},
+         False, None, 'warn', 'reinstall'),
         ('dropped', None, False, None, 'info', 'manually'),
         ('cloned', None, True, None, 'info', 'adopt'),
         ('fine', {'source': 'git', 'update_url': url}, True, url, 'ok', 'good standing'),
